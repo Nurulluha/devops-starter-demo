@@ -1,0 +1,39 @@
+name: Docker CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build Docker image
+        run: docker build -t devops-starter-demo:ci .
+
+      - name: Run container and smoke-test /health
+        run: |
+          docker run -d --name demo-app -p 127.0.0.1:5000:5000 devops-starter-demo:ci
+          for i in $(seq 1 10); do
+            if curl -fsS http://127.0.0.1:5000/health; then
+              echo ""
+              echo "Smoke test passed!"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Smoke test failed. Container logs:"
+          docker logs demo-app
+          exit 1
+
+      - name: Clean up container
+        if: always()
+        run: docker rm -f demo-app || true
